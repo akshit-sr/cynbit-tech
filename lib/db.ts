@@ -6,7 +6,7 @@ const store = globalThis as { blueprintDb?: postgres.Sql };
 
 export function db(): postgres.Sql {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-  // prepare: false keeps this working behind Neon's transaction pooler.
+  // prepare: false keeps this working behind Supabase's transaction pooler.
   return (store.blueprintDb ??= postgres(process.env.DATABASE_URL, {
     max: 5,
     idle_timeout: 20,

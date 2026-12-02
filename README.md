@@ -53,12 +53,18 @@ bun run measure https://cynbit.in/contact http://localhost:3000/
 `e2e` saves a few test leads in the database the server uses. Set `CHROME` if Chrome is not in
 its default location.
 
-## Deploy (Vercel and Neon)
+## Deploy (Vercel and Supabase)
 
-1. Create a Postgres database on [Neon](https://neon.tech) and copy its pooled connection string.
-2. Create the table from your machine: `DATABASE_URL="<neon string>" bun run db:setup`.
+1. Create a project on [Supabase](https://supabase.com). Under **Connect**, copy two connection
+   strings, and add `?sslmode=require` to the end of each:
+   - the **Session pooler** string (port 5432), to create the table
+   - the **Transaction pooler** string (port 6543), for the deployed app
+2. Create the table from your machine with the session pooler string:
+   `DATABASE_URL="<session pooler string>" bun run db:setup`.
+   This also turns on row-level security, so Supabase's public API cannot read the leads.
 3. Import this repository in [Vercel](https://vercel.com). It detects Next.js and Bun.
-4. In the project's settings, add the environment variable `DATABASE_URL` with the Neon string.
+4. In the project's settings, add the environment variable `DATABASE_URL` with the transaction
+   pooler string.
 5. Deploy, then run `bun run e2e https://<your-deployment>` to check it.
 
 ## Layout

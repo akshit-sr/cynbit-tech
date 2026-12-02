@@ -9,3 +9,7 @@ create table if not exists blueprints (
 );
 
 create index if not exists blueprints_created_at on blueprints (created_at);
+
+-- With no policies, Supabase's public API cannot read or write this table.
+-- The app connects as the table owner, which row-level security does not restrict.
+alter table blueprints enable row level security;

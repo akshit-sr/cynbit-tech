@@ -74,7 +74,7 @@ Cynbit, while fixed rules are instant, free and testable.
 |---|---|
 | Next.js 15 App Router, React, Tailwind | cynbit.in runs Next.js 15.5 (read from the live page), so the feature can be moved into their codebase. |
 | Plain rules instead of an AI model | Instant, free, deterministic and fully testable; nothing can be invented. |
-| PostgreSQL with one table and the `postgres` driver | A lead must not be lost. One small driver, parameterized queries, no ORM. |
+| PostgreSQL (hosted on Supabase) with one table and the `postgres` driver | A lead must not be lost. One small driver, parameterized queries, no ORM. |
 | A form that works without JavaScript | Every step is server-rendered and visible; scripts only add the step-by-step flow. This removes F4 at its root. |
 | Inline SVG and CSS only | No icon font, no animation library: the whole page is 142 KB. |
 | Bun for installs and tests | Fast, with a built-in test runner. |
@@ -193,5 +193,6 @@ These are independent of the prototype and each is small:
   far. Consent is never saved, so it is always a fresh choice.
 - **No email is sent and nothing reaches Cynbit.** A real version would notify the sales team and
   delete old leads on a schedule.
-- **Neon has not been tested by these checks.** The code is written to work with its connection
-  pooler, and the e2e script can be run against the deployment.
+- **Supabase has not been tested by these checks.** The code is written to work with its
+  transaction pooler, the table has row-level security on so Supabase's public API cannot read
+  it, and the e2e script can be run against the deployment.
