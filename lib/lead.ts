@@ -14,7 +14,7 @@ export type LeadErrors = Record<string, string>;
 
 export const LIMITS = { name: 100, email: 254, company: 100, currentStack: 500, details: 2000 };
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // hasOwn, not `in`: "constructor" must not count as a valid choice.

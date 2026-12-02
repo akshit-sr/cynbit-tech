@@ -1,5 +1,5 @@
 import postgres from "postgres";
-import type { Lead } from "./lead";
+import { UUID, type Lead } from "./lead";
 
 // Kept on globalThis so hot reloads in development reuse the connection.
 const store = globalThis as { blueprintDb?: postgres.Sql };
@@ -32,4 +32,12 @@ export async function saveLead(lead: Lead, cap = HOURLY_CAP): Promise<"saved" | 
   if (inserted.length > 0) return "saved";
   const existing = await sql`select 1 from blueprints where id = ${id}`;
   return existing.length > 0 ? "saved" : "capped";
+}
+
+// Leaves out name, email and company: the page this feeds can be shared by link.
+export async function getProject(id: string): Promise<Pick<Lead, "answers" | "details"> | null> {
+  if (!UUID.test(id)) return null;
+  const [row] = await db()<Pick<Lead, "answers" | "details">[]>`
+    select answers, details from blueprints where id = ${id}`;
+  return row ?? null;
 }

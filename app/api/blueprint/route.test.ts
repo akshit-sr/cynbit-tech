@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
-import { db, saveLead } from "@/lib/db";
+import { db, getProject, saveLead } from "@/lib/db";
 import { parseLead } from "@/lib/lead";
 import { POST } from "./route";
 
@@ -86,6 +86,16 @@ describe.skipIf(!url)("with a database", () => {
     const [row] = await rows(form.get("id")!);
     expect(row!.name).toBe("Robert'); drop table blueprints;--");
     expect(row!.answers.services).toEqual(["full-stack"]);
+  });
+
+  test("reads back the plan without contact details, and nothing for unknown ids", async () => {
+    const form = makeForm({ details: "Two shops" });
+    await post(form.toString());
+    const project = await getProject(form.get("id")!);
+    expect(Object.keys(project!).sort()).toEqual(["answers", "details"]);
+    expect(project!.details).toBe("Two shops");
+    expect(await getProject(crypto.randomUUID())).toBeNull();
+    expect(await getProject("1 or 1=1")).toBeNull();
   });
 
   test("redirects plain form posts to the blueprint", async () => {

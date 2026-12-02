@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={jakarta.variable}>
       <body className="bg-surface font-sans text-ink antialiased">
-        <p className="bg-notice px-4 py-2 text-center text-sm text-notice-ink print:hidden">
+        <p className="bg-notice px-4 py-2 text-center text-sm text-notice-ink">
           Concept prototype, not operated by Cynbit Technologies. Please use test details only.
         </p>
         {children}

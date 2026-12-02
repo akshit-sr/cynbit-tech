@@ -8,13 +8,19 @@
   --color-ink: #181c1d;
   --color-muted: #3e494a;
   --color-line: #cdd6d6;
+  --color-error: #a3231b;
   --color-notice: #fff1e2;
   --color-notice-ink: #624000;
 }
 
-:focus-visible {
+/* Headings that only receive focus from a script need no outline. */
+:focus-visible:not([tabindex="-1"]) {
   outline: 3px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+[tabindex="-1"]:focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
