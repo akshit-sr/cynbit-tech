@@ -45,9 +45,9 @@ export default async function BlueprintPage({ params }: { params: Promise<{ id: 
 
       <dl className="mt-8 grid gap-4 sm:grid-cols-3">
         {facts.map(([label, value], index) => (
-          <div key={label} className={index > 2 ? "sm:col-span-3" : ""}>
+          <div key={label} className={index > 2 ? "min-w-0 sm:col-span-3" : "min-w-0"}>
             <dt className="text-sm text-muted">{label}</dt>
-            <dd className="font-semibold break-words whitespace-pre-wrap">{value}</dd>
+            <dd className="font-semibold whitespace-pre-wrap wrap-anywhere">{value}</dd>
           </div>
         ))}
       </dl>
