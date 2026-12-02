@@ -70,8 +70,9 @@ try {
   for (const requestId of held) await p.send("Fetch.failRequest", { requestId, errorReason: "Aborted" }).catch(() => {});
 
   // Reload mid-way: the draft survives.
+  // A deployed server may start cold, so wait for the restore instead of a fixed time.
   await p.reload();
-  check("reload: earlier answers are restored", (await p.evaluate(`document.querySelector("[name=email]").value`)) === "e2e@example.com");
+  check("reload: earlier answers are restored", await p.waitFor(`document.querySelector("[name=email]")?.value === "e2e@example.com"`));
   check("reload: says so, with a way to start over", /kept the answers/.test(await p.evaluate("document.body.innerText")));
   check("reload: consent is not restored", (await p.evaluate(`document.querySelector("[name=consent]").checked`)) === false);
 

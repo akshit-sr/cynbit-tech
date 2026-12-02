@@ -2,6 +2,8 @@
 
 *Concept prototype, December 2026. Not affiliated with or operated by Cynbit Technologies.*
 
+**Live:** https://cynbit-tech.vercel.app · **Code:** https://github.com/akshit-sr/cynbit-tech
+
 ## Summary
 
 Cynbit's contact page promises to "analyze your requirements and prepare a tailored strategic
@@ -12,15 +14,15 @@ the visitor an instant, tailored plan and cannot silently lose a submission.
 | | cynbit.in/contact today | Prototype |
 |---|---|---|
 | Failed submit | Button stuck, no error, message lost on reload | Error shown, answers kept, safe retry |
-| Main content on a slow phone (median LCP) | 5.1 s | 0.66 s* |
-| LCP minus server response time | 3.9 s | 0.5 s* |
+| Main content on a slow phone (median LCP) | 5.0 s | 0.96 s |
+| LCP minus server response time | 3.8 s | 0.6 s |
 | Page weight | 1.7 MB | 142 KB |
 | Visible without JavaScript | Main area blank | Whole form |
 | Form fields tied to their labels | 0 of 5 | All 27 |
 | Project details captured | Free text | Goals, industry, deadline, budget, notes |
 | What the visitor gets back | "Inquiry Received." | A plan they can share or print |
 
-\* Measured on a local production build, so server distance is excluded. See [Results](#results).
+Both measured live, five alternating runs each. See [Results](#speed).
 
 ## 1. Problem
 
@@ -133,7 +135,7 @@ The rules in `lib/blueprint.ts` are about 120 lines:
 | Check | Result |
 |---|---|
 | Unit and API tests (`bun test`, with a database) | 30 pass |
-| Browser checks (`bun run e2e`) | 22 pass |
+| Browser checks (`bun run e2e`), locally and against the live site | 22 pass |
 | The F1 bug put back on purpose (the submit's `catch` removed), then `bun run e2e` run | Caught: 4 browser checks fail, with the same `Failed to fetch` error as cynbit.in |
 | Deliberate bugs planted one at a time in rules, validation and storage (for example removing the duplicate check or the length limit), then the tests run | 23 of 23 caught |
 | `bun audit` | No known vulnerabilities |
@@ -143,17 +145,19 @@ one real bug, long unbroken text making the plan page scroll sideways on phones,
 
 ### Speed
 
-Measured with `bun run measure`: five alternating runs per page, a fresh browser each time,
-Lighthouse's mobile profile, December 2026.
+Measured with `bun run measure` from India: five alternating runs per page, a fresh browser each
+time, Lighthouse's mobile profile, December 2026. The prototype runs on Vercel with its functions
+in Tokyo, next to its Supabase database.
 
 | Page | Median LCP | Median server response | LCP minus server response | Median CLS |
 |---|---|---|---|---|
-| cynbit.in/contact | 5,120 ms | 1,102 ms | 3,894 ms | 0.014 |
-| Prototype (local production build) | 660 ms | 152 ms | 508 ms | 0.000 |
+| cynbit.in/contact | 4,976 ms | 1,184 ms | 3,780 ms | 0.014 |
+| Prototype, live (cynbit-tech.vercel.app) | 960 ms | 329 ms | 625 ms | 0.000 |
 
-The prototype ran locally, so the comparison favours it on server distance. The third column
-removes most of that difference, and the gap is still 3.4 s. It comes from the icon font and from
-content waiting for JavaScript, both of which the prototype avoids.
+Both pages were measured live under the same conditions. The third column removes the difference
+in server response, and the gap is still 3.2 s. It comes from the icon font and from content
+waiting for JavaScript, both of which the prototype avoids. A local build of the prototype gave
+660 ms, so hosting adds about 0.3 s.
 
 Page weight: 1.7 MB for cynbit.in/contact, counted from Chrome's own network events during the
 audit, and 142 KB for the prototype. The measure script's transfer column reads the page's
@@ -193,6 +197,7 @@ These are independent of the prototype and each is small:
   far. Consent is never saved, so it is always a fresh choice.
 - **No email is sent and nothing reaches Cynbit.** A real version would notify the sales team and
   delete old leads on a schedule.
-- **Supabase has not been tested by these checks.** The code is written to work with its
-  transaction pooler, the table has row-level security on so Supabase's public API cannot read
-  it, and the e2e script can be run against the deployment.
+- **Row-level security was tested on local Postgres,** not on Supabase itself. The live site
+  passes all 22 browser checks against its Supabase database.
+- **The live home page is rendered per request,** so the first visit after a quiet spell can be
+  slower while Vercel starts a function.

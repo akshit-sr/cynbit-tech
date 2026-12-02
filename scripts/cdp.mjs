@@ -94,6 +94,13 @@ export async function launch() {
         await send("Page.navigate", { url }, s);
         await sleep(wait);
       },
+      // Polls until the expression is truthy, for results that wait on the network or hydration.
+      waitFor: async (expression, timeout = 10_000) => {
+        for (const end = Date.now() + timeout; Date.now() < end; await sleep(200)) {
+          if (await evaluate(expression).catch(() => false)) return true;
+        }
+        return false;
+      },
       reload: async (wait = 2500) => {
         await send("Page.reload", {}, s);
         await sleep(wait);

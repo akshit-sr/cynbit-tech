@@ -5,6 +5,8 @@ the contact form. Visitors describe their project and get a tailored plan straig
 suggested services, Cynbit's six phases fitted to their deadline, matching case studies, risks
 to check and questions for the first call.
 
+**Live:** https://cynbit-tech.vercel.app
+
 **Not operated by Cynbit Technologies.** It sends nothing to Cynbit and uses only public content
 from their website.
 
