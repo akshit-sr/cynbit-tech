@@ -15,6 +15,48 @@ const LAST = STEPS.length - 1;
 const SERVICE_IDS = Object.keys(SERVICES) as ServiceId[];
 const GROUPS = [...new Set(SERVICE_IDS.map((id) => SERVICES[id].group))];
 
+// Which step holds each field, so a server error can send the visitor back to it.
+const FIELD_STEP: Record<string, number> = {
+  services: 0, industry: 1, company: 1, currentStack: 1,
+  deadline: 2, budget: 2, details: 2, name: 3, email: 3, consent: 3,
+};
+const DRAFT_KEY = "blueprint-draft";
+const TIMEOUT_MS = 10_000;
+const NOT_SAVED = "Your answers are still here.";
+// Consent is always a fresh choice, so it is neither saved nor restored.
+const NOT_IN_DRAFT = ["id", "website", "consent"];
+
+// ponytail: a draft lives in this browser until it is sent or cleared; no expiry.
+function saveDraft(form: HTMLFormElement) {
+  const entries = [...new FormData(form)].filter(([name]) => !NOT_IN_DRAFT.includes(name));
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(entries));
+  } catch {
+    // Storage can be full or blocked; the form still works without a draft.
+  }
+}
+
+function restoreDraft(form: HTMLFormElement): boolean {
+  let entries: [string, string][];
+  try {
+    entries = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "[]");
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(entries) || entries.length === 0) return false;
+  for (const [name, value] of entries) {
+    if (NOT_IN_DRAFT.includes(name)) continue;
+    for (const element of form.querySelectorAll<HTMLInputElement>(`[name="${CSS.escape(name)}"]`)) {
+      if (element.type === "checkbox" || element.type === "radio") {
+        if (element.value === value) element.checked = true;
+      } else element.value = value;
+    }
+  }
+  return true;
+}
+
+type Status = { kind: "idle" } | { kind: "sending" } | { kind: "error"; messages: string[] };
+
 const field =
   "mt-1 w-full rounded-lg border border-muted bg-white px-3 py-2.5 text-base";
 const choice =
@@ -59,6 +101,8 @@ export function BlueprintForm({ prefill }: { prefill: Prefill }) {
   const [ready, setReady] = useState(false);
   const [step, setStep] = useState(0);
   const [needsGoal, setNeedsGoal] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
   const form = useRef<HTMLFormElement>(null);
   const id = useRef<HTMLInputElement>(null);
 
@@ -68,9 +112,56 @@ export function BlueprintForm({ prefill }: { prefill: Prefill }) {
   };
 
   useEffect(() => {
+    // A deep link is a fresh start, so it wins over an old draft.
+    const linked = prefill.services.length > 0 || prefill.industry !== "";
+    if (!linked) setRestored(restoreDraft(form.current!));
     renewId();
     setReady(true);
+    // Once, on first load: later renders must not overwrite what the visitor typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function clearAnswers() {
+    form.current!.reset();
+    localStorage.removeItem(DRAFT_KEY);
+    renewId();
+    setRestored(false);
+    setStatus({ kind: "idle" });
+    goTo(0);
+  }
+
+  async function send() {
+    setStatus({ kind: "sending" });
+    try {
+      const response = await fetch("/api/blueprint", {
+        method: "POST",
+        body: new FormData(form.current!),
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 201 && typeof body.id === "string") {
+        localStorage.removeItem(DRAFT_KEY);
+        location.assign(`/blueprint/${body.id}`);
+        return;
+      }
+      const errors: Record<string, string> = body.errors ?? {};
+      const steps = Object.keys(errors).map((field) => FIELD_STEP[field] ?? step);
+      if (steps.length > 0 && Math.min(...steps) !== step) goTo(Math.min(...steps));
+      const fallback = `Something went wrong (error ${response.status}). Please try again.`;
+      setStatus({ kind: "error", messages: Object.values(errors).length ? Object.values(errors) : [fallback] });
+    } catch (error) {
+      const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+      setStatus({
+        kind: "error",
+        messages: [
+          timedOut
+            ? `This is taking too long. ${NOT_SAVED} Please try again.`
+            : `We could not reach the server. ${NOT_SAVED} Check your connection and try again.`,
+        ],
+      });
+    }
+  }
 
   const section = (index: number) =>
     form.current!.querySelector<HTMLFieldSetElement>(`[data-step="${index}"]`)!;
@@ -96,11 +187,12 @@ export function BlueprintForm({ prefill }: { prefill: Prefill }) {
 
   function onSubmit(event: FormEvent) {
     // Enter moves on, like the Next button, until the last step.
-    if (!isValid(step)) event.preventDefault();
-    else if (step < LAST) {
-      event.preventDefault();
-      goTo(step + 1);
-    }
+    // With the script running, the last step sends in the background, so a failure can be
+    // retried here without losing anything. Without it, the browser posts the form itself.
+    if (ready || !isValid(step) || step < LAST) event.preventDefault();
+    if (!isValid(step) || status.kind === "sending") return;
+    if (step < LAST) goTo(step + 1);
+    else if (ready) void send();
   }
 
   const stepProps = (index: number) => ({
@@ -128,9 +220,19 @@ export function BlueprintForm({ prefill }: { prefill: Prefill }) {
       onChange={() => {
         renewId();
         setNeedsGoal(false);
+        saveDraft(form.current!);
       }}
     >
       <input ref={id} type="hidden" name="id" />
+
+      {restored && (
+        <p className="mt-8 flex flex-wrap items-center gap-x-3 rounded-lg bg-notice px-4 py-3 text-notice-ink">
+          We kept the answers you started earlier.
+          <button type="button" onClick={clearAnswers} className="cursor-pointer font-bold underline underline-offset-4">
+            Start over
+          </button>
+        </p>
+      )}
 
       <fieldset {...stepProps(0)} aria-describedby="goal-help">
         {heading(0)}
@@ -211,14 +313,33 @@ export function BlueprintForm({ prefill }: { prefill: Prefill }) {
         </div>
       </fieldset>
 
+      <div role="alert">
+        {status.kind === "error" && (
+          <div className="mt-8 rounded-lg border border-error bg-white p-4 text-error">
+            <p className="font-bold">Your blueprint was not sent.</p>
+            <ul className="mt-1 list-disc pl-5">
+              {status.messages.map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
       <div className="mt-8 flex flex-wrap gap-3">
         {ready && step > 0 && (
           <button type="button" className={secondary} onClick={() => goTo(step - 1)}>
             Back
           </button>
         )}
-        <button type="submit" className={primary}>
-          {ready && step < LAST ? "Next" : "Get my blueprint"}
+        <button type="submit" disabled={status.kind === "sending"} className={`${primary} disabled:cursor-wait disabled:opacity-60`}>
+          {!ready || step === LAST
+            ? status.kind === "sending"
+              ? "Saving..."
+              : status.kind === "error"
+                ? "Try again"
+                : "Get my blueprint"
+            : "Next"}
         </button>
       </div>
     </form>
